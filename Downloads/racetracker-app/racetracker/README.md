@@ -308,6 +308,16 @@ between cars partway through its life, the laps figure won't perfectly
 split out which car it earned which laps on — flag it if that precision
 matters and I'll build proper per-car-at-the-time tracking.
 
+## Barcode scanner fix: camera flashing/restarting
+
+If the camera kept flashing on and off roughly every second while scanning
+— genuine bug. The app has a live countdown ticking in the background,
+which was causing the whole page to re-render regularly, and the scanner
+was mistakenly treating each of those re-renders as "the setup changed,"
+tearing the camera down and restarting it each time. Fixed: the camera now
+starts once when you open the scanner and just keeps running, completely
+unaffected by anything else on the page re-rendering around it.
+
 ## What's intentionally simple right now
 
 - **Session `update` access** is shared across all three roles rather than

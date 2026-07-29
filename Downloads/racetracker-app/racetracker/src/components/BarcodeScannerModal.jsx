@@ -29,6 +29,14 @@ export default function BarcodeScannerModal({ onDetected, onClose }) {
   const videoRef = useRef(null);
   const [error, setError] = useState("");
 
+  // Always call whatever the latest onDetected/onClose props are, without
+  // making the camera-setup effect below re-run just because the parent
+  // re-rendered and handed us new function references (that was the bug
+  // causing the camera to restart every ~1s — this effect now only
+  // depends on the video element, not on these callbacks at all).
+  const onDetectedRef = useRef(onDetected);
+  useEffect(() => { onDetectedRef.current = onDetected; });
+
   useEffect(() => {
     const reader = new BrowserMultiFormatReader(buildHints());
     let active = true;
@@ -39,7 +47,7 @@ export default function BarcodeScannerModal({ onDetected, onClose }) {
       controls = ctrl;
       if (result) {
         active = false;
-        onDetected(result.getText());
+        onDetectedRef.current(result.getText());
       }
       // NotFoundException fires continuously while no barcode is in
       // frame — that's normal scanning behaviour, not a real error.
@@ -51,7 +59,7 @@ export default function BarcodeScannerModal({ onDetected, onClose }) {
       active = false;
       try { controls?.stop(); } catch (e) { /* already stopped */ }
     };
-  }, [onDetected]);
+  }, []); // set up the camera exactly once per time this modal is open
 
   return (
     <div className="fixed inset-0 z-50 bg-black/95 flex flex-col items-center justify-center gap-4 px-4">
