@@ -147,7 +147,7 @@ export default function App() {
         )}
         {tab === "tyres" && allowedTabs.includes("tyres") && (
           <TyresTab
-            tyres={tyres} tyreLogs={tyreLogs} cars={cars} sessions={sortedSessions} carById={carById}
+            tyres={tyres} tyreLogs={tyreLogs} cars={cars} sessions={sortedSessions} setupSheets={setupSheets} carById={carById}
             registerTyre={handleRegisterTyre} logTyreEvent={handleLogTyreEvent} updateTyre={handleUpdateTyre}
           />
         )}

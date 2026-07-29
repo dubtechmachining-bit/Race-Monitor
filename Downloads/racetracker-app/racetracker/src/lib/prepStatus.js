@@ -23,3 +23,19 @@ export function getCarChangeStatus(session, cars, setupSheets) {
     return { car: c, note, hasNote: note.length > 0, acknowledged, pitstopNumber: latest?.pitstopNumber };
   });
 }
+
+// Usage stats for a tyre: how many distinct sessions it's been logged in,
+// and (best-effort) how many laps across those sessions. Laps are pulled
+// from setup sheet pitstops matching the tyre's CURRENT car for each
+// session it was logged in — this is an approximation for tyres that have
+// been reassigned between cars (a rare case), not a perfectly tracked
+// history of which car it was on at the time of each session.
+export function getTyreUsageStats(tyre, tyreLogs, setupSheets) {
+  const sessionIds = Array.from(
+    new Set(tyreLogs.filter((l) => l.tyreId === tyre.id && l.sessionId).map((l) => l.sessionId))
+  );
+  const lapsUsed = setupSheets
+    .filter((sh) => sessionIds.includes(sh.sessionId) && sh.carId === tyre.carId)
+    .reduce((sum, sh) => sum + (sh.lapsCompleted || 0), 0);
+  return { sessionsUsed: sessionIds.length, lapsUsed };
+}

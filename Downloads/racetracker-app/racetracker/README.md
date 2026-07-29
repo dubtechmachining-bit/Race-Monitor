@@ -281,6 +281,33 @@ down a session and see lap counts/times alongside what changed at each stop.
 if you've already set the database up before. New projects: already in
 `schema.sql`.
 
+## Barcode scanning fix: format detection
+
+Code 39 and Code 128 weren't reading — genuine bug, not something wrong on
+your end. The scanner was left with no explicit list of barcode formats to
+look for, and the underlying library isn't reliable at 1D formats like
+those without one. Fixed: it now explicitly scans for Code 128, Code 39,
+Code 93, EAN-13/8, UPC-A/E, ITF, Codabar, and QR — covering pretty much
+anything you'd find printed on a tyre or part label. Also turned on
+"try harder" mode, which spends a little more time per frame for better
+accuracy on trickier scans (worn labels, bad angles) at a small speed cost.
+
+## Tyre lookup
+
+Scanning a tyre that's already registered no longer jumps straight into the
+edit form — it shows a **lookup card** first: who it belongs to, current
+corner, when it was first scanned, its set, sessions used, laps used, and
+how many times it's been logged in total. A "Log Rotation / Use" button on
+that card takes you into the edit flow if you actually want to change
+something; otherwise just close it.
+
+Laps used is a best-effort figure — it's pulled from the Setup Sheet's Laps
+Completed field for whichever sessions the tyre's been logged against, on
+whatever car it's *currently* assigned to. If a tyre's been reassigned
+between cars partway through its life, the laps figure won't perfectly
+split out which car it earned which laps on — flag it if that precision
+matters and I'll build proper per-car-at-the-time tracking.
+
 ## What's intentionally simple right now
 
 - **Session `update` access** is shared across all three roles rather than

@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from "react";
-import { ScanLine, ChevronDown, ChevronRight, ArrowUpDown, Ban } from "lucide-react";
+import { ScanLine, ChevronDown, ChevronRight, ArrowUpDown, Ban, Wrench } from "lucide-react";
 import { Field, Select, TextInput, Btn, EmptyState } from "./ui";
-import { fmtDateTime } from "../lib/format";
+import { fmtDateTime, fmtDate } from "../lib/format";
+import { getTyreUsageStats } from "../lib/prepStatus";
 import BarcodeScannerModal from "./BarcodeScannerModal";
 
 const CORNERS = [
@@ -11,8 +12,9 @@ const CORNERS = [
   { key: "rr", label: "RR" },
 ];
 
-export default function TyresTab({ tyres, tyreLogs, cars, sessions, carById, registerTyre, logTyreEvent, updateTyre }) {
+export default function TyresTab({ tyres, tyreLogs, cars, sessions, setupSheets, carById, registerTyre, logTyreEvent, updateTyre }) {
   const [scanning, setScanning] = useState(false);
+  const [lookupTyre, setLookupTyre] = useState(null);
   const [pendingBarcode, setPendingBarcode] = useState(null);
   const [pendingExisting, setPendingExisting] = useState(null);
   const [sortKey, setSortKey] = useState("created");
@@ -23,8 +25,20 @@ export default function TyresTab({ tyres, tyreLogs, cars, sessions, carById, reg
   function handleDetected(barcode) {
     setScanning(false);
     const existing = tyres.find((t) => t.barcode === barcode);
-    setPendingBarcode(barcode);
-    setPendingExisting(existing || null);
+    if (existing) {
+      // known tyre: show the lookup card first, don't jump straight to editing
+      setLookupTyre({ barcode, tyre: existing });
+    } else {
+      // unregistered tyre: nothing to look up, go straight to registration
+      setPendingBarcode(barcode);
+      setPendingExisting(null);
+    }
+  }
+
+  function startLogFromLookup() {
+    setPendingBarcode(lookupTyre.barcode);
+    setPendingExisting(lookupTyre.tyre);
+    setLookupTyre(null);
   }
 
   function closePrompt() {
@@ -70,6 +84,17 @@ export default function TyresTab({ tyres, tyreLogs, cars, sessions, carById, reg
 
       {scanning && <BarcodeScannerModal onDetected={handleDetected} onClose={() => setScanning(false)} />}
 
+      {lookupTyre && (
+        <TyreLookupCard
+          tyre={lookupTyre.tyre}
+          car={carById(lookupTyre.tyre.carId)}
+          stats={getTyreUsageStats(lookupTyre.tyre, tyreLogs, setupSheets)}
+          life={lifeCount(lookupTyre.tyre.id)}
+          onLog={startLogFromLookup}
+          onClose={() => setLookupTyre(null)}
+        />
+      )}
+
       {pendingBarcode && (
         <TyrePrompt
           barcode={pendingBarcode}
@@ -112,6 +137,7 @@ export default function TyresTab({ tyres, tyreLogs, cars, sessions, carById, reg
                   car={carById(t.carId)}
                   logs={tyreLogs.filter((l) => l.tyreId === t.id).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))}
                   life={lifeCount(t.id)}
+                  stats={getTyreUsageStats(t, tyreLogs, setupSheets)}
                   sessions={sessions}
                   expanded={expandedId === t.id}
                   onToggle={() => setExpandedId(expandedId === t.id ? null : t.id)}
@@ -130,6 +156,56 @@ export default function TyresTab({ tyres, tyreLogs, cars, sessions, carById, reg
   );
 }
 
+function TyreLookupCard({ tyre, car, stats, life, onLog, onClose }) {
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center px-4">
+      <div className="bg-[#15181C] border border-[#2A2F36] rounded-lg p-5 max-w-md w-full flex flex-col gap-4">
+        <div>
+          <div className="text-xs uppercase tracking-wider text-[#8B929C] font-semibold">Tyre Lookup</div>
+          <div className="text-sm font-mono text-[#E8E9EA] mt-1">{tyre.barcode}</div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <ReadOut label="Belongs to">
+            {car ? <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: car.color }} />{car.name}</span> : "—"}
+          </ReadOut>
+          <ReadOut label="Current corner">{tyre.corner?.toUpperCase() || "—"}</ReadOut>
+          <ReadOut label="First scanned">{fmtDate(tyre.createdAt)}</ReadOut>
+          <ReadOut label="Set">{tyre.setLabel || "—"}</ReadOut>
+          <ReadOut label="Sessions used">{stats.sessionsUsed}</ReadOut>
+          <ReadOut label="Laps used">{stats.lapsUsed || 0}</ReadOut>
+          <ReadOut label="Times logged">{life}</ReadOut>
+          <ReadOut label="Status">
+            <span className={`text-[10px] uppercase tracking-wider px-2 py-0.5 rounded border ${tyre.status === "retired" ? "border-[#E10600] text-[#E10600]" : "border-[#00D26A] text-[#00D26A]"}`}>
+              {tyre.status}
+            </span>
+          </ReadOut>
+        </div>
+
+        {stats.lapsUsed === 0 && stats.sessionsUsed > 0 && (
+          <div className="text-[11px] text-[#565C66]">
+            Sessions logged but no laps recorded yet — laps are pulled from the Setup Sheet's "Laps Completed" field for those sessions.
+          </div>
+        )}
+
+        <div className="flex gap-2 justify-end pt-1">
+          <Btn variant="ghost" onClick={onClose}>Close</Btn>
+          <Btn variant="primary" onClick={onLog}><Wrench size={14} /> Log Rotation / Use</Btn>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ReadOut({ label, children }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-[11px] font-semibold tracking-wider uppercase text-[#8B929C]">{label}</span>
+      <span>{children}</span>
+    </div>
+  );
+}
+
 function SortTh({ label, active, dir, onClick }) {
   return (
     <th className="text-left px-3 py-2.5 font-medium cursor-pointer select-none" onClick={onClick}>
@@ -141,7 +217,7 @@ function SortTh({ label, active, dir, onClick }) {
   );
 }
 
-function TyreRow({ tyre, car, logs, life, sessions, expanded, onToggle, onRetire }) {
+function TyreRow({ tyre, car, logs, life, stats, sessions, expanded, onToggle, onRetire }) {
   return (
     <>
       <tr className="border-t border-[#2A2F36] hover:bg-[#15181C]">
@@ -172,6 +248,11 @@ function TyreRow({ tyre, car, logs, life, sessions, expanded, onToggle, onRetire
       {expanded && (
         <tr className="border-t border-[#2A2F36] bg-[#0B0E11]">
           <td colSpan={8} className="px-3 py-3">
+            <div className="flex gap-4 text-xs text-[#8B929C] mb-2">
+              <span>First scanned: <span className="text-[#E8E9EA] font-mono">{fmtDate(tyre.createdAt)}</span></span>
+              <span>Sessions used: <span className="text-[#E8E9EA] font-mono">{stats.sessionsUsed}</span></span>
+              <span>Laps used: <span className="text-[#E8E9EA] font-mono">{stats.lapsUsed}</span></span>
+            </div>
             <div className="text-xs uppercase tracking-wider text-[#8B929C] font-semibold mb-2">History</div>
             <div className="flex flex-col gap-1.5">
               {logs.map((l) => {
