@@ -318,6 +318,21 @@ tearing the camera down and restarting it each time. Fixed: the camera now
 starts once when you open the scanner and just keeps running, completely
 unaffected by anything else on the page re-rendering around it.
 
+## Barcode scanner fix: repeated camera permission prompts
+
+If accepting the camera permission kept re-triggering the same prompt —
+the scanner was letting the barcode library manage camera access
+internally, which some mobile browsers don't handle cleanly (repeatedly
+re-requesting access, or not fully releasing the camera between scans).
+Fixed: the app now requests the camera itself, exactly once, and
+explicitly releases it (stops every track) every time the scanner closes,
+rather than relying on the library to manage that lifecycle.
+
+Mobile camera permission handling varies a fair bit between browsers, so
+if this specific symptom persists on your device after redeploying, let me
+know which browser/phone you're testing on — that narrows down what's
+actually happening a lot faster than guessing blind.
+
 ## What's intentionally simple right now
 
 - **Session `update` access** is shared across all three roles rather than

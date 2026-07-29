@@ -31,33 +31,52 @@ export default function BarcodeScannerModal({ onDetected, onClose }) {
 
   // Always call whatever the latest onDetected/onClose props are, without
   // making the camera-setup effect below re-run just because the parent
-  // re-rendered and handed us new function references (that was the bug
-  // causing the camera to restart every ~1s — this effect now only
-  // depends on the video element, not on these callbacks at all).
+  // re-rendered and handed us new function references.
   const onDetectedRef = useRef(onDetected);
   useEffect(() => { onDetectedRef.current = onDetected; });
 
   useEffect(() => {
-    const reader = new BrowserMultiFormatReader(buildHints());
     let active = true;
+    let stream = null;
     let controls = null;
+    const reader = new BrowserMultiFormatReader(buildHints());
 
-    reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err, ctrl) => {
-      if (!active) return;
-      controls = ctrl;
-      if (result) {
-        active = false;
-        onDetectedRef.current(result.getText());
-      }
-      // NotFoundException fires continuously while no barcode is in
-      // frame — that's normal scanning behaviour, not a real error.
-    }).catch(() => {
-      if (active) setError("Couldn't access the camera. Check camera permissions for this site and try again.");
-    });
+    // Requesting the camera ourselves (rather than letting the library's
+    // decodeFromVideoDevice manage acquisition) — some mobile browsers were
+    // re-prompting for permission repeatedly with the library-managed
+    // approach. Explicit control here + guaranteed track cleanup on close
+    // avoids that.
+    navigator.mediaDevices
+      .getUserMedia({ video: { facingMode: "environment" } })
+      .then(async (mediaStream) => {
+        if (!active) {
+          mediaStream.getTracks().forEach((t) => t.stop());
+          return;
+        }
+        stream = mediaStream;
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play().catch(() => {});
+
+        controls = await reader.decodeFromStream(stream, videoRef.current, (result) => {
+          if (!active) return;
+          if (result) {
+            active = false;
+            onDetectedRef.current(result.getText());
+          }
+          // NotFoundException fires continuously while no barcode is in
+          // frame — that's normal scanning behaviour, not a real error.
+        });
+      })
+      .catch(() => {
+        if (active) setError("Couldn't access the camera. Check camera permissions for this site and try again.");
+      });
 
     return () => {
       active = false;
       try { controls?.stop(); } catch (e) { /* already stopped */ }
+      // Fully release the camera hardware — without this, some browsers
+      // treat the device as still "in use" and misbehave on the next scan.
+      stream?.getTracks().forEach((t) => t.stop());
     };
   }, []); // set up the camera exactly once per time this modal is open
 
