@@ -225,6 +225,8 @@ create table if not exists setup_sheets (
   rear_camber_mm numeric,
   rear_toe text,
   rear_ride_height_mm numeric,
+  laps_completed int,
+  fastest_time text,
   notes text,
   created_at timestamptz default now(),
   updated_at timestamptz default now(),
@@ -286,6 +288,57 @@ $$;
 grant execute on function set_hot_tyre_pressure(uuid, uuid, jsonb) to authenticated;
 
 -- ---------------------------------------------------------------
+-- TYRES + TYRE LOGS
+-- `tyres` holds current state (one row per physical tyre, identified
+-- by its scanned barcode). `tyre_logs` is the full history — every
+-- time a tyre is registered, fitted, or rotated to a different
+-- corner, a row goes here. "Life" is just the count of log entries
+-- for a tyre (or however you want to read it in the UI) rather than
+-- a separate counter column, so the full history is always the
+-- source of truth.
+-- ---------------------------------------------------------------
+create table if not exists tyres (
+  id uuid primary key default gen_random_uuid(),
+  barcode text unique not null,
+  car_id uuid references cars(id) on delete set null,
+  corner text check (corner in ('lf','rf','lr','rr')),
+  set_label text,
+  status text not null default 'active' check (status in ('active','retired')),
+  created_at timestamptz default now()
+);
+
+create table if not exists tyre_logs (
+  id uuid primary key default gen_random_uuid(),
+  tyre_id uuid references tyres(id) on delete cascade not null,
+  event_type text not null check (event_type in ('registered', 'fitted', 'rotated', 'retired')),
+  corner text check (corner in ('lf','rf','lr','rr')),
+  session_id uuid references sessions(id) on delete set null,
+  notes text,
+  created_at timestamptz default now()
+);
+
+alter table tyres enable row level security;
+alter table tyre_logs enable row level security;
+
+create policy "Authenticated users can read tyres"
+  on tyres for select to authenticated using (true);
+
+-- Broad write access on purpose — tyres get physically handled and
+-- scanned by whoever's trackside (Admin, Engineering, or Car), same
+-- reasoning as the sessions table's write policy elsewhere in this file.
+create policy "Any assigned role can manage tyres"
+  on tyres for all to authenticated
+  using (exists (select 1 from profiles where id = auth.uid() and role in ('admin','engineering','car')))
+  with check (exists (select 1 from profiles where id = auth.uid() and role in ('admin','engineering','car')));
+
+create policy "Authenticated users can read tyre logs"
+  on tyre_logs for select to authenticated using (true);
+
+create policy "Any assigned role can write tyre logs"
+  on tyre_logs for insert to authenticated
+  with check (exists (select 1 from profiles where id = auth.uid() and role in ('admin','engineering','car')));
+
+-- ---------------------------------------------------------------
 -- REALTIME
 -- Supabase enables realtime per-table. Run these so the app's live
 -- sync (see subscribeToChanges in src/lib/queries.js) actually fires.
@@ -296,3 +349,5 @@ alter publication supabase_realtime add table engineering_notes;
 alter publication supabase_realtime add table sensor_readings;
 alter publication supabase_realtime add table cars;
 alter publication supabase_realtime add table setup_sheets;
+alter publication supabase_realtime add table tyres;
+alter publication supabase_realtime add table tyre_logs;

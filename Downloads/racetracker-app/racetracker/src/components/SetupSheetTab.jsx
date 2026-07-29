@@ -21,17 +21,21 @@ function blankForm() {
     frontShockMm: "", frontCamberMm: "", frontToe: "", frontDroopStaticMm: "", frontRideHeightMm: "",
     rearSpringMm: "", rearSpringLbin: "", rearRollSpringColour: "", rearRollShimsMm: "",
     rearCamberMm: "", rearToe: "", rearRideHeightMm: "", notes: "",
+    lapsCompleted: "", fastestTime: "",
   };
 }
 
-// Everything except tyre pressures carries forward — those always start
-// blank so they're never confused with a previous pitstop's numbers.
-function formFromSheet(sheet, blankTyres) {
+// Everything except tyre pressures and stint results (laps/fastest time)
+// carries forward — those always start blank on a new pitstop since they
+// describe what actually happened on THIS stint, not a copy of last time's.
+function formFromSheet(sheet, blankStintData) {
   const form = blankForm();
   MECH_FIELDS.forEach((k) => { form[k] = sheet[k] ?? ""; });
-  if (!blankTyres) {
+  if (!blankStintData) {
     form.tyresCold = { ...emptyCorners, ...sheet.tyresCold };
     form.tyresHot = { ...emptyCorners, ...sheet.tyresHot };
+    form.lapsCompleted = sheet.lapsCompleted ?? "";
+    form.fastestTime = sheet.fastestTime ?? "";
   }
   return form;
 }
@@ -115,7 +119,7 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
     const numericKeys = [
       "frontBump", "frontRebound", "rearBump", "rearRebound", "frontShockMm", "frontCamberMm",
       "frontDroopStaticMm", "frontRideHeightMm", "rearSpringMm", "rearSpringLbin",
-      "rearRollShimsMm", "rearCamberMm", "rearRideHeightMm",
+      "rearRollShimsMm", "rearCamberMm", "rearRideHeightMm", "lapsCompleted",
     ];
     const payload = { ...form };
     numericKeys.forEach((k) => { payload[k] = payload[k] === "" ? null : Number(payload[k]); });
@@ -220,6 +224,14 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
       <TyreGrid title="Tyre Pressures — Cold" values={form.tyresCold} onChange={(c, v) => setCorner("tyresCold", c, v)} />
       <TyreGrid title="Tyre Pressures — Hot" values={form.tyresHot} onChange={(c, v) => setCorner("tyresHot", c, v)} />
 
+      <div className="bg-[#15181C] border border-[#2A2F36] rounded-lg p-4 flex flex-col gap-3">
+        <div className="text-xs uppercase tracking-wider text-[#8B929C] font-semibold" style={{ fontFamily: "Oswald, sans-serif" }}>Stint Result</div>
+        <div className="grid grid-cols-2 gap-3 max-w-sm">
+          <Field label="Laps Completed"><TextInput type="number" min="0" value={form.lapsCompleted} onChange={(e) => set("lapsCompleted", e.target.value)} /></Field>
+          <Field label="Fastest Time"><TextInput value={form.fastestTime} onChange={(e) => set("fastestTime", e.target.value)} placeholder="e.g. 52.341 or 1:52.341" /></Field>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <SectionCard title="Front">
           <Field label="Camber (mm)"><TextInput type="number" value={form.frontCamberMm} onChange={(e) => set("frontCamberMm", e.target.value)} /></Field>
@@ -278,6 +290,8 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
             >
               <div>
                 <span className="text-xs font-semibold text-[#E8E9EA]">Pitstop {sh.pitstopNumber}</span>
+                {sh.lapsCompleted != null && <span className="text-xs text-[#8B929C] ml-2 font-mono">{sh.lapsCompleted} laps</span>}
+                {sh.fastestTime && <span className="text-xs text-[#8B929C] ml-2 font-mono">{sh.fastestTime}</span>}
                 <span className="text-xs text-[#8B929C] ml-2">{sh.notes || "No notes"}</span>
               </div>
               <span className="text-[11px] text-[#565C66] font-mono shrink-0">{fmtDateTime(sh.createdAt || sh.updatedAt)}</span>

@@ -145,7 +145,8 @@ export async function saveSetupSheet(sessionId, carId, pitstopNumber, fields) {
     frontRideHeightMm: "front_ride_height_mm", rearSpringMm: "rear_spring_mm",
     rearSpringLbin: "rear_spring_lbin", rearRollSpringColour: "rear_roll_spring_colour",
     rearRollShimsMm: "rear_roll_shims_mm", rearCamberMm: "rear_camber_mm",
-    rearToe: "rear_toe", rearRideHeightMm: "rear_ride_height_mm", notes: "notes",
+    rearToe: "rear_toe", rearRideHeightMm: "rear_ride_height_mm",
+    lapsCompleted: "laps_completed", fastestTime: "fastest_time", notes: "notes",
   };
   const row = {
     session_id: sessionId, car_id: carId, pitstop_number: pitstopNumber,
@@ -167,6 +168,60 @@ export async function setHotTyrePressure(sessionId, carId, tyresHot) {
   if (error) throw error;
 }
 
+/* ---------------- Tyres ---------------- */
+
+export async function getTyres() {
+  const { data, error } = await supabase.from("tyres").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function getTyreLogs() {
+  const { data, error } = await supabase.from("tyre_logs").select("*").order("created_at", { ascending: false });
+  if (error) throw error;
+  return data;
+}
+
+export async function findTyreByBarcode(barcode) {
+  const { data, error } = await supabase.from("tyres").select("*").eq("barcode", barcode).maybeSingle();
+  if (error) throw error;
+  return data;
+}
+
+// First-ever scan of a barcode: creates the tyre and its opening log entry.
+export async function registerTyre({ barcode, carId, corner, setLabel }) {
+  const { data, error } = await supabase.from("tyres")
+    .insert({ barcode, car_id: carId, corner, set_label: setLabel || null })
+    .select().single();
+  if (error) throw error;
+  const { error: logError } = await supabase.from("tyre_logs").insert({
+    tyre_id: data.id, event_type: "registered", corner,
+  });
+  if (logError) throw logError;
+  return data;
+}
+
+// Any later scan: logs a fitment/rotation and updates the tyre's current corner.
+export async function logTyreEvent(tyreId, { eventType, corner, sessionId, notes }) {
+  const { error: logError } = await supabase.from("tyre_logs").insert({
+    tyre_id: tyreId, event_type: eventType, corner, session_id: sessionId || null, notes: notes || null,
+  });
+  if (logError) throw logError;
+  if (corner) {
+    const { error: updateError } = await supabase.from("tyres").update({ corner }).eq("id", tyreId);
+    if (updateError) throw updateError;
+  }
+}
+
+export async function updateTyre(id, patch) {
+  const row = {};
+  if (patch.carId !== undefined) row.car_id = patch.carId;
+  if (patch.setLabel !== undefined) row.set_label = patch.setLabel;
+  if (patch.status !== undefined) row.status = patch.status;
+  const { error } = await supabase.from("tyres").update(row).eq("id", id);
+  if (error) throw error;
+}
+
 // Subscribes to changes on every table the app cares about and calls
 // `onChange` whenever something changes, so all connected devices
 // (Admin / Engineering / Car) stay in sync without polling.
@@ -178,6 +233,8 @@ export function subscribeToChanges(onChange) {
     .on("postgres_changes", { event: "*", schema: "public", table: "sensor_readings" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "cars" }, onChange)
     .on("postgres_changes", { event: "*", schema: "public", table: "setup_sheets" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "tyres" }, onChange)
+    .on("postgres_changes", { event: "*", schema: "public", table: "tyre_logs" }, onChange)
     .subscribe();
 
   return () => supabase.removeChannel(channel);

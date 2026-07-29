@@ -53,9 +53,35 @@ export function mapSetupSheet(row) {
     rearCamberMm: row.rear_camber_mm,
     rearToe: row.rear_toe,
     rearRideHeightMm: row.rear_ride_height_mm,
+    lapsCompleted: row.laps_completed,
+    fastestTime: row.fastest_time,
     notes: row.notes,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
 }
 /* mapNote removed — engineering_notes no longer used by the app. */
+
+export function mapTyre(row) {
+  return {
+    id: row.id,
+    barcode: row.barcode,
+    carId: row.car_id,
+    corner: row.corner,
+    setLabel: row.set_label,
+    status: row.status,
+    createdAt: row.created_at,
+  };
+}
+
+export function mapTyreLog(row) {
+  return {
+    id: row.id,
+    tyreId: row.tyre_id,
+    eventType: row.event_type,
+    corner: row.corner,
+    sessionId: row.session_id,
+    notes: row.notes,
+    createdAt: row.created_at,
+  };
+}

@@ -9,15 +9,17 @@ import SetupSheetTab from "./components/SetupSheetTab";
 import TimerTab from "./components/TimerTab";
 import PrepTab from "./components/PrepTab";
 import HistoryTab from "./components/HistoryTab";
+import TyresTab from "./components/TyresTab";
 import IdleOverlay from "./components/IdleOverlay";
 import { Btn } from "./components/ui";
 import {
-  getWeekends, getSessions, getCars, getSetupSheets,
+  getWeekends, getSessions, getCars, getSetupSheets, getTyres, getTyreLogs,
   addWeekend, deleteWeekend, addSession, updateSession, deleteSession,
   addCar, updateCar, deleteCar, saveSetupSheet, setHotTyrePressure,
+  registerTyre, logTyreEvent, updateTyre,
   subscribeToChanges, upsertProfile,
 } from "./lib/queries";
-import { mapWeekend, mapSession, mapCar, mapSetupSheet } from "./lib/mappers";
+import { mapWeekend, mapSession, mapCar, mapSetupSheet, mapTyre, mapTyreLog } from "./lib/mappers";
 import { ROLES } from "./lib/roles";
 import { emptyPrepItem } from "./lib/format";
 import { getCarChangeStatus } from "./lib/prepStatus";
@@ -28,17 +30,23 @@ export default function App() {
   const [sessions, setSessions] = useState([]);
   const [cars, setCars] = useState([]);
   const [setupSheets, setSetupSheets] = useState([]);
+  const [tyres, setTyres] = useState([]);
+  const [tyreLogs, setTyreLogs] = useState([]);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [tab, setTab] = useState("schedule");
   const [now, setNow] = useState(new Date());
   const [idle, resetIdle] = useIdle(30000);
 
   const refresh = useCallback(async () => {
-    const [w, s, c, sh] = await Promise.all([getWeekends(), getSessions(), getCars(), getSetupSheets()]);
+    const [w, s, c, sh, ty, tl] = await Promise.all([
+      getWeekends(), getSessions(), getCars(), getSetupSheets(), getTyres(), getTyreLogs(),
+    ]);
     setWeekends(w.map(mapWeekend));
     setSessions(s.map(mapSession));
     setCars(c.map(mapCar));
     setSetupSheets(sh.map(mapSetupSheet));
+    setTyres(ty.map(mapTyre));
+    setTyreLogs(tl.map(mapTyreLog));
     setDataLoaded(true);
   }, []);
 
@@ -59,6 +67,7 @@ export default function App() {
   }, [profile]);
 
   const weekendById = (id) => weekends.find((w) => w.id === id);
+  const carById = (id) => cars.find((c) => c.id === id);
 
   const sortedSessions = useMemo(
     () => [...sessions].sort((a, b) => new Date(a.startTime) - new Date(b.startTime)),
@@ -97,6 +106,9 @@ export default function App() {
     await refresh();
   }
   async function handleSetHotTyrePressure(sessionId, carId, tyresHot) { await setHotTyrePressure(sessionId, carId, tyresHot); await refresh(); }
+  async function handleRegisterTyre(fields) { await registerTyre(fields); await refresh(); }
+  async function handleLogTyreEvent(tyreId, fields) { await logTyreEvent(tyreId, fields); await refresh(); }
+  async function handleUpdateTyre(id, patch) { await updateTyre(id, patch); await refresh(); }
 
   if (loading) return <Loading />;
   if (!session) return <Login />;
@@ -131,6 +143,12 @@ export default function App() {
           <SetupSheetTab
             sessions={sortedSessions} cars={cars} setupSheets={setupSheets} weekendById={weekendById}
             saveSetupSheet={handleSaveSetupSheet} updateSession={handleUpdateSession}
+          />
+        )}
+        {tab === "tyres" && allowedTabs.includes("tyres") && (
+          <TyresTab
+            tyres={tyres} tyreLogs={tyreLogs} cars={cars} sessions={sortedSessions} carById={carById}
+            registerTyre={handleRegisterTyre} logTyreEvent={handleLogTyreEvent} updateTyre={handleUpdateTyre}
           />
         )}
         {tab === "timer" && allowedTabs.includes("timer") && (

@@ -1,5 +1,5 @@
 import React from "react";
-import { Calendar, SlidersHorizontal, Waves, Timer as TimerIcon, Flag, AlertTriangle, LogOut, Car, ClipboardList } from "lucide-react";
+import { Calendar, SlidersHorizontal, Waves, Timer as TimerIcon, Flag, AlertTriangle, LogOut, Car, ClipboardList, Disc } from "lucide-react";
 import { fmtCountdown, pad } from "../lib/format";
 import { ROLES } from "../lib/roles";
 
@@ -11,6 +11,7 @@ export default function Header({ tab, setTab, nextSession, weekendById, now, pro
     { id: "schedule", label: "Schedule", icon: Calendar },
     { id: "cars", label: "Cars", icon: Car },
     { id: "setupsheet", label: "Setup Sheet", icon: ClipboardList },
+    { id: "tyres", label: "Tyres", icon: Disc },
     { id: "timer", label: "Timers", icon: TimerIcon },
     { id: "prep", label: "Car Prep", icon: SlidersHorizontal },
     { id: "history", label: "History", icon: Waves },

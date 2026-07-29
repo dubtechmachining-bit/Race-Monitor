@@ -231,6 +231,56 @@ countdown.
 **To deploy:** run `supabase/migration_laps.sql` if you've already set the
 database up before. New projects: it's already in `schema.sql`.
 
+## Tyre tracking (barcode scanning)
+
+A new **Tyres** tab (Admin, Engineering, Car — all three, since tyres get
+physically handled by whoever's trackside) lets you scan a tyre's barcode
+with the phone's camera and log it:
+
+- **First time scanning a barcode:** prompts for which car it belongs to
+  (pulled from your Cars list) and its starting corner (LF/RF/LR/RR) — an
+  optional "Set" label too, if you want to group tyres bought/fitted together
+  (e.g. "Set A"). This registers the tyre.
+- **Scanning a barcode you've already registered:** prompts for its corner
+  now (in case it's been rotated) and optionally which session it's going on
+  — this logs a new entry without losing the tyre's history.
+- **The Tyre Log table** shows every tyre with its car, current corner, set,
+  a running "life" count (how many times it's been logged in use), and
+  status. Click a row to expand its full history — every registration,
+  fitment, and rotation, with timestamps.
+- Retire a tyre from the table when it's done, without deleting its history.
+
+**Browser camera access needs HTTPS** — this works fine once deployed on
+Vercel (which is HTTPS by default), but won't prompt for camera permission
+on a plain `http://` connection, so don't expect it to work if you're
+testing on `localhost` over plain HTTP with certain browsers (some allow
+`localhost` as an exception, some don't).
+
+**To deploy:** run `supabase/migration_tyres.sql` if you've already set the
+database up before. New projects: it's already in `schema.sql`. Also run
+`npm install` again locally since this adds a new dependency
+(`@zxing/browser`, the barcode-reading library) — Vercel will pick it up
+automatically on its next build from `package.json`, no action needed there.
+
+**Update:** re-scanning an existing tyre now also lets you reassign it to a
+**different car**, not just a different corner — useful if a tyre gets
+shuffled between cars. Both are just fields in the same prompt; leave the
+car dropdown as-is if you're only rotating corners.
+
+## Setup Sheet: laps completed + fastest time
+
+Each pitstop now has a **Stint Result** section — Laps Completed and
+Fastest Time — sitting under the tyre pressure grids. Unlike the mechanical
+fields, these don't carry forward to the next pitstop (they describe what
+actually happened on that specific stint, not a repeat of last time), so
+they always start blank on a new pitstop, same treatment as tyre pressures.
+They show up in the "All Pitstops This Session" list too, so you can scan
+down a session and see lap counts/times alongside what changed at each stop.
+
+**To deploy this update:** run `supabase/migration_laps_fastest_time.sql`
+if you've already set the database up before. New projects: already in
+`schema.sql`.
+
 ## What's intentionally simple right now
 
 - **Session `update` access** is shared across all three roles rather than
