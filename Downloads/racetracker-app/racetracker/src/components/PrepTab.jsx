@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { Gauge, BatteryCharging, Fuel, CircleDot, SlidersHorizontal, Thermometer, MessageSquareWarning } from "lucide-react";
 import { Select, Btn, EmptyState, Field, TextInput } from "./ui";
 import { fmtDateTime, emptyPrepItem } from "../lib/format";
-import { getCarChangeStatus } from "../lib/prepStatus";
+import { getCarChangeStatus, getLatestPitstop } from "../lib/prepStatus";
 
 export const PREP_ITEMS = [
   { key: "tyrePressure", label: "Tyre Pressure", icon: Gauge },
@@ -122,6 +122,17 @@ export default function PrepTab({ sessions, nextSession, weekendById, cars, setu
         {!readOnly && " Tap a car's zone to check it off just for that car."}
       </div>
 
+      <div className="flex flex-col gap-3 pt-2 border-t border-[#2A2F36]">
+        <div className="text-xs uppercase tracking-wider text-[#8B929C] font-semibold flex items-center gap-2">
+          <Thermometer size={14} /> Cold Tyre Pressures <span className="text-[#565C66] normal-case font-normal">(reference — set on the Setup Sheet)</span>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {relevantCars.map((c) => (
+            <ColdTyreReadout key={c.id} car={c} tyresCold={getLatestPitstop(setupSheets, active.id, c.id)?.tyresCold} />
+          ))}
+        </div>
+      </div>
+
       {setHotTyrePressure && (
         <div className="flex flex-col gap-3 pt-2 border-t border-[#2A2F36]">
           <div className="text-xs uppercase tracking-wider text-[#8B929C] font-semibold flex items-center gap-2">
@@ -132,7 +143,7 @@ export default function PrepTab({ sessions, nextSession, weekendById, cars, setu
               <HotTyreCard
                 key={c.id}
                 car={c}
-                existing={setupSheets.find((sh) => sh.sessionId === active.id && sh.carId === c.id)?.tyresHot}
+                existing={getLatestPitstop(setupSheets, active.id, c.id)?.tyresHot}
                 onSave={(vals) => setHotTyrePressure(active.id, c.id, vals)}
               />
             ))}
@@ -147,20 +158,48 @@ export default function PrepTab({ sessions, nextSession, weekendById, cars, setu
   );
 }
 
+function ColdTyreReadout({ car, tyresCold }) {
+  const values = { ...emptyCorners, ...tyresCold };
+  return (
+    <div className="bg-[#15181C] border border-[#2A2F36] rounded-lg p-4 flex flex-col gap-3">
+      <div className="flex items-center gap-2">
+        <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: car.color }} />
+        <span className="text-sm font-semibold" style={{ fontFamily: "Oswald, sans-serif" }}>{car.name}</span>
+      </div>
+      <div className="grid grid-cols-2 gap-3 max-w-xs">
+        {[["LF", values.lf], ["RF", values.rf], ["LR", values.lr], ["RR", values.rr]].map(([label, v]) => (
+          <div key={label} className="flex flex-col gap-1">
+            <span className="text-[11px] font-semibold tracking-wider uppercase text-[#8B929C]">{label}</span>
+            <span className="text-sm font-mono">{v || "—"}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function HotTyreCard({ car, existing, onSave }) {
   const [values, setValues] = useState({ ...emptyCorners, ...existing });
-  const [saved, setSaved] = useState(false);
+  const [saveState, setSaveState] = useState("idle"); // idle | saving | saved | error
+  const [saveError, setSaveError] = useState("");
 
-  useEffect(() => { setValues({ ...emptyCorners, ...existing }); }, [existing]);
+  useEffect(() => { setValues({ ...emptyCorners, ...existing }); setSaveState("idle"); }, [existing]);
 
   function setCorner(corner, v) {
     setValues((prev) => ({ ...prev, [corner]: v }));
-    setSaved(false);
+    setSaveState("idle");
   }
 
   async function save() {
-    await onSave(values);
-    setSaved(true);
+    setSaveState("saving");
+    setSaveError("");
+    try {
+      await onSave(values);
+      setSaveState("saved");
+    } catch (e) {
+      setSaveState("error");
+      setSaveError(e.message || "Save failed — check your connection and try again.");
+    }
   }
 
   return (
@@ -175,8 +214,13 @@ function HotTyreCard({ car, existing, onSave }) {
         <Field label="LR"><TextInput type="number" value={values.lr} onChange={(e) => setCorner("lr", e.target.value)} /></Field>
         <Field label="RR"><TextInput type="number" value={values.rr} onChange={(e) => setCorner("rr", e.target.value)} /></Field>
       </div>
+      {saveState === "error" && (
+        <div className="text-xs text-[#E10600]">{saveError}</div>
+      )}
       <div className="flex justify-end">
-        <Btn variant="primary" onClick={save}>{saved ? "Saved" : "Save"}</Btn>
+        <Btn variant="primary" onClick={save} disabled={saveState === "saving"}>
+          {saveState === "saved" ? "Saved" : saveState === "saving" ? "Saving…" : saveState === "error" ? "Retry Save" : "Save"}
+        </Btn>
       </div>
     </div>
   );

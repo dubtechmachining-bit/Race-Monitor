@@ -333,6 +333,34 @@ if this specific symptom persists on your device after redeploying, let me
 know which browser/phone you're testing on — that narrows down what's
 actually happening a lot faster than guessing blind.
 
+## Setup Sheet: defaults to upcoming, Engineering scoped to current weekend
+
+The Setup Sheet now defaults to the **upcoming session** for everyone,
+instead of whichever session happened to sort first. For Engineering
+specifically, the session dropdown only lists sessions from the **current
+weekend** (whichever weekend the next session belongs to) — reviewing a
+past weekend's setups now happens through History instead. Admin's dropdown
+is unchanged (full list, every weekend).
+
+## Hot tyre pressure save — likely fix for silent failures
+
+If mechanics were confident they hit Save on hot tyre pressures but it
+never showed up on the Setup Sheet — found a real bug that matches this
+exactly: the button gave no feedback either way, so a failed save (e.g. a
+dropped connection trackside) looked identical to a successful one. It's
+now got the same Saving/Saved/error states as the rest of the app, so a
+failure will actually show a red error message instead of silently doing
+nothing. If it keeps happening after this, it points to a genuine
+connectivity issue at the track rather than the app itself, and might be
+worth a "retry when back online" queue — let me know if that comes up.
+
+## Cold tyre pressures on Car Prep (view-only)
+
+Added a **Cold Tyre Pressures** section to the Car Prep page — read-only,
+sourced straight from whatever Engineering set on the Setup Sheet, sitting
+above the editable Hot Tyre Pressures section. Mechanics can see the
+reference numbers without being able to change them.
+
 ## What's intentionally simple right now
 
 - **Session `update` access** is shared across all three roles rather than

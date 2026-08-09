@@ -55,8 +55,8 @@ function findPreviousSessionSheet(sessions, setupSheets, currentSessionId, carId
   return null;
 }
 
-export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById, saveSetupSheet, updateSession }) {
-  const [sessionId, setSessionId] = useState(sessions[0]?.id || "");
+export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById, saveSetupSheet, updateSession, defaultSessionId, restrictToWeekendId }) {
+  const [sessionId, setSessionId] = useState(defaultSessionId || sessions[0]?.id || "");
   const [carId, setCarId] = useState("");
   const [pitstopNumber, setPitstopNumber] = useState(1);
   const [form, setForm] = useState(blankForm());
@@ -67,6 +67,13 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
 
   const session = sessions.find((s) => s.id === sessionId);
   const relevantCars = session?.carIds?.length ? cars.filter((c) => session.carIds.includes(c.id)) : cars;
+
+  // dropdown options: full session list stays available internally for
+  // pitstop carry-forward lookups across weekends (see findPreviousSessionSheet
+  // below), but what's actually SELECTABLE can be narrowed to one weekend —
+  // used to keep Engineering focused on the current weekend, with past
+  // setups reviewed via History instead.
+  const dropdownSessions = restrictToWeekendId ? sessions.filter((s) => s.weekendId === restrictToWeekendId) : sessions;
 
   const pitstopsForCar = setupSheets
     .filter((sh) => sh.sessionId === sessionId && sh.carId === carId)
@@ -157,7 +164,7 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
         <h1 className="text-2xl font-semibold" style={{ fontFamily: "Oswald, sans-serif" }}>Setup Sheet</h1>
         <div className="flex gap-2 flex-wrap">
           <Select value={sessionId} onChange={(e) => { setSessionId(e.target.value); setCarId(""); }} className="max-w-xs">
-            {sessions.map((s) => (
+            {dropdownSessions.map((s) => (
               <option key={s.id} value={s.id}>{weekendById(s.weekendId)?.track} · {s.label || s.type} — {fmtDateTime(s.startTime)}</option>
             ))}
           </Select>
@@ -166,6 +173,10 @@ export default function SetupSheetTab({ sessions, cars, setupSheets, weekendById
           </Select>
         </div>
       </div>
+
+      {restrictToWeekendId && (
+        <div className="text-xs text-[#565C66] -mt-2">Showing this weekend's sessions only — check History for past setups.</div>
+      )}
 
       {/* Pitstop selector */}
       <div className="flex items-center gap-2 flex-wrap">

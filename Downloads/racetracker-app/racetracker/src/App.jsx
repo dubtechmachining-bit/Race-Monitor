@@ -143,6 +143,8 @@ export default function App() {
           <SetupSheetTab
             sessions={sortedSessions} cars={cars} setupSheets={setupSheets} weekendById={weekendById}
             saveSetupSheet={handleSaveSetupSheet} updateSession={handleUpdateSession}
+            defaultSessionId={nextSession?.id}
+            restrictToWeekendId={profile.role === "engineering" ? (nextSession?.weekendId || null) : null}
           />
         )}
         {tab === "tyres" && allowedTabs.includes("tyres") && (
@@ -159,7 +161,7 @@ export default function App() {
             sessions={sortedSessions} nextSession={nextSession} weekendById={weekendById} cars={cars}
             setupSheets={setupSheets} updateSession={handleUpdateSession}
             setHotTyrePressure={profile.role === "car" ? handleSetHotTyrePressure : null}
-            readOnly={profile.role !== "car"} criticalAlert={criticalAlert}
+            readOnly={profile.role !== "car" && profile.role !== "engineering"} criticalAlert={criticalAlert}
           />
         )}
         {tab === "history" && allowedTabs.includes("history") && (
